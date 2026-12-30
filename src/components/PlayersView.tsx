@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Cloud, CloudDownload, CloudUpload, FolderPlus, RotateCcw, Trash2, UserPlus } from 'lucide-react';
+import { Cloud, CloudDownload, CloudUpload, FolderPlus, Lock, RotateCcw, Trash2, UserPlus } from 'lucide-react';
 import type { Dictionary } from '../i18n';
 import { formatVND } from '../lib/format';
 import type { Player, Session } from '../types';
@@ -8,6 +8,7 @@ interface PlayersViewProps {
   sessions: Session[];
   activeSession: Session;
   balances: Record<string, number>;
+  readOnly?: boolean;
   t: Dictionary;
   onAddPlayer: (name: string) => void;
   onRenamePlayer: (id: string, name: string) => void;
@@ -26,6 +27,7 @@ export function PlayersView({
   sessions,
   activeSession,
   balances,
+  readOnly = false,
   t,
   onAddPlayer,
   onRenamePlayer,
@@ -80,14 +82,15 @@ export function PlayersView({
           <input
             type="text"
             value={newName}
+            disabled={readOnly}
             onChange={(e) => setNewName(e.target.value)}
             placeholder={t.players.addPlaceholder}
             maxLength={20}
-            className="flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-900 outline-none focus:border-red-500 focus:bg-white"
+            className="flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3 py-2 text-sm font-medium text-stone-900 outline-none focus:border-red-500 focus:bg-white disabled:opacity-50"
           />
           <button
             type="submit"
-            disabled={!newName.trim() || activeSession.players.length >= 8}
+            disabled={readOnly || !newName.trim() || activeSession.players.length >= 8}
             className="flex items-center gap-1 rounded-xl bg-red-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-red-800 disabled:opacity-40"
           >
             <UserPlus className="h-4 w-4" />
@@ -124,6 +127,10 @@ export function PlayersView({
                       maxLength={20}
                       className="w-full rounded-lg border border-red-400 bg-white px-2 py-1 text-sm font-bold text-stone-900 outline-none"
                     />
+                  ) : readOnly ? (
+                    <span className="truncate text-left text-sm font-bold text-stone-900">
+                      {p.name}
+                    </span>
                   ) : (
                     <button
                       type="button"
@@ -150,15 +157,17 @@ export function PlayersView({
                   >
                     {formatVND(bal, true)}
                   </span>
-                  <button
-                    type="button"
-                    disabled={activeSession.players.length <= 2}
-                    onClick={() => onRemovePlayer(p.id)}
-                    className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-25"
-                    aria-label={t.players.remove}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      disabled={activeSession.players.length <= 2}
+                      onClick={() => onRemovePlayer(p.id)}
+                      className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-25"
+                      aria-label={t.players.remove}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               </li>
             );
@@ -185,6 +194,7 @@ export function PlayersView({
         <ul className="space-y-1.5">
           {sessions.map((s) => {
             const active = s.id === activeSession.id;
+            const owned = s.isOwner !== false;
             return (
               <li
                 key={s.id}
@@ -199,18 +209,26 @@ export function PlayersView({
                   onClick={() => onSelectSession(s.id)}
                   className="flex min-w-0 flex-1 flex-col text-left"
                 >
-                  <span
-                    className={`truncate text-sm font-bold ${
-                      active ? 'text-red-800' : 'text-stone-800'
-                    }`}
-                  >
-                    {s.name}
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className={`truncate text-sm font-bold ${
+                        active ? 'text-red-800' : 'text-stone-800'
+                      }`}
+                    >
+                      {s.name}
+                    </span>
+                    {!owned && (
+                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                        <Lock className="h-2.5 w-2.5" />
+                        {t.readOnlyBadge}
+                      </span>
+                    )}
                   </span>
                   <span className="text-[11px] text-stone-500">
                     {s.players.length} · {t.roundsCount(s.rounds.length)}
                   </span>
                 </button>
-                {sessions.length > 1 && (
+                {sessions.length > 1 && owned && (
                   <button
                     type="button"
                     onClick={() => onDeleteSession(s.id)}
@@ -225,18 +243,20 @@ export function PlayersView({
           })}
         </ul>
 
-        <button
-          type="button"
-          onClick={() => {
-            if (window.confirm(t.players.resetScoresConfirm)) {
-              onResetScores();
-            }
-          }}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          {t.players.resetScores}
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(t.players.resetScoresConfirm)) {
+                onResetScores();
+              }
+            }}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            {t.players.resetScores}
+          </button>
+        )}
       </div>
 
       {/* Turso Cloud DB Sync */}
@@ -251,7 +271,7 @@ export function PlayersView({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            disabled={cloudStatus === 'saving' || cloudStatus === 'loading'}
+            disabled={readOnly || cloudStatus === 'saving' || cloudStatus === 'loading'}
             onClick={onSaveToCloud}
             className="flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-sky-700 disabled:opacity-50 active:scale-95"
           >

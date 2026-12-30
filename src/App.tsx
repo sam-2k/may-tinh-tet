@@ -3,6 +3,7 @@ import {
   Calculator,
   History,
   Languages,
+  Lock,
   Spade,
   Undo2,
   Users,
@@ -64,12 +65,15 @@ export function App() {
     [state.sessions, state.activeSessionId]
   );
 
+  const isOwner = activeSession.isOwner !== false;
+
   const balances = useMemo(
     () => computeBalances(activeSession.players, activeSession.rounds),
     [activeSession.players, activeSession.rounds]
   );
 
   const updateActiveSession = (updater: (s: Session) => Session) => {
+    if (!isOwner) return;
     setState((prev) => ({
       ...prev,
       sessions: prev.sessions.map((s) =>
@@ -183,6 +187,8 @@ export function App() {
   };
 
   const handleDeleteSession = (id: string) => {
+    const target = state.sessions.find((s) => s.id === id);
+    if (!target || target.isOwner === false) return;
     setState((prev) => {
       if (prev.sessions.length <= 1) return prev;
       const remaining = prev.sessions.filter((s) => s.id !== id);
@@ -198,6 +204,7 @@ export function App() {
   };
 
   const handleSaveToCloud = async () => {
+    if (!isOwner) return;
     setCloudStatus('saving');
     setCloudMessage(null);
     try {
@@ -274,7 +281,7 @@ export function App() {
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
-              {activeSession.rounds.length > 0 && (
+              {isOwner && activeSession.rounds.length > 0 && (
                 <button
                   type="button"
                   onClick={handleUndoLast}
@@ -297,7 +304,7 @@ export function App() {
           </div>
 
           {/* Mode Toggle (always handy inside Play tab) */}
-          {tab === 'play' && (
+          {tab === 'play' && isOwner && (
             <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/20 p-1">
               <button
                 type="button"
@@ -327,6 +334,13 @@ export function App() {
 
         {/* Main Content */}
         <main className="flex-1 space-y-3 px-3.5 pb-28 pt-3.5">
+          {!isOwner && (
+            <div className="flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-900">
+              <Lock className="h-4 w-4 shrink-0 text-amber-700" />
+              <span>{t.readOnlyBanner}</span>
+            </div>
+          )}
+
           {/* Always-visible live scoreboard */}
           <ScoreStrip
             players={activeSession.players}
@@ -337,38 +351,48 @@ export function App() {
           />
 
           {tab === 'play' && (
-            <>
-              <BetSelector
-                label={t.baseBet}
-                customLabel={t.customBet}
-                value={activeSession.baseBet}
-                onChange={handleSetBaseBet}
-              />
+            isOwner ? (
+              <>
+                <BetSelector
+                  label={t.baseBet}
+                  customLabel={t.customBet}
+                  value={activeSession.baseBet}
+                  onChange={handleSetBaseBet}
+                />
 
-              {activeSession.gameMode === 'tienlen' ? (
-                <TienLenEntry
-                  players={activeSession.players}
-                  baseBet={activeSession.baseBet}
-                  t={t}
-                  onSaveRound={handleSaveRound}
-                />
-              ) : (
-                <XiDachEntry
-                  players={activeSession.players}
-                  baseBet={activeSession.baseBet}
-                  dealerId={activeSession.dealerId}
-                  onChangeDealer={handleSetDealer}
-                  t={t}
-                  onSaveRound={handleSaveRound}
-                />
-              )}
-            </>
+                {activeSession.gameMode === 'tienlen' ? (
+                  <TienLenEntry
+                    players={activeSession.players}
+                    baseBet={activeSession.baseBet}
+                    t={t}
+                    onSaveRound={handleSaveRound}
+                  />
+                ) : (
+                  <XiDachEntry
+                    players={activeSession.players}
+                    baseBet={activeSession.baseBet}
+                    dealerId={activeSession.dealerId}
+                    onChangeDealer={handleSetDealer}
+                    t={t}
+                    onSaveRound={handleSaveRound}
+                  />
+                )}
+              </>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center">
+                <Lock className="mx-auto mb-2 h-7 w-7 text-stone-300" />
+                <p className="text-sm font-semibold text-stone-500">
+                  {t.readOnlyPlayHint}
+                </p>
+              </div>
+            )
           )}
 
           {tab === 'history' && (
             <HistoryView
               players={activeSession.players}
               rounds={activeSession.rounds}
+              readOnly={!isOwner}
               t={t}
               onUndoLast={handleUndoLast}
               onDeleteRound={handleDeleteRound}
@@ -382,6 +406,7 @@ export function App() {
               players={activeSession.players}
               balances={balances}
               paidTransferIds={activeSession.paidTransferIds}
+              readOnly={!isOwner}
               onTogglePaid={handleTogglePaid}
               t={t}
             />
@@ -392,6 +417,7 @@ export function App() {
               sessions={state.sessions}
               activeSession={activeSession}
               balances={balances}
+              readOnly={!isOwner}
               t={t}
               onAddPlayer={handleAddPlayer}
               onRenamePlayer={handleRenamePlayer}

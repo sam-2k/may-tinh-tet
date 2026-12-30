@@ -1,5 +1,28 @@
+import { createHash } from 'node:crypto';
 import { getDb, jsonResponse } from './_db';
-import type { InStatement } from '@libsql/client';
+import type { Client, InStatement } from '@libsql/client';
+
+let schemaEnsured = false;
+
+async function ensureCreatorColumn(db: Client): Promise<void> {
+  if (schemaEnsured) return;
+  const info = await db.execute('PRAGMA table_info(sessions)');
+  const hasCreatorId = info.rows.some((row) => String(row.name) === 'creator_id');
+  if (!hasCreatorId) {
+    await db.execute('ALTER TABLE sessions ADD COLUMN creator_id TEXT');
+  }
+  schemaEnsured = true;
+}
+
+function hashCreatorId(raw: string): string {
+  return createHash('sha256').update(raw).digest('hex');
+}
+
+function getCallerCreatorHash(req: Request): string | null {
+  const raw = req.headers.get('x-creator-id')?.trim();
+  if (!raw) return null;
+  return hashCreatorId(raw);
+}
 
 interface PlayerPayload {
   id: string;
@@ -28,6 +51,7 @@ interface SessionPayload {
   dealerId: string | null;
   paidTransferIds: string[];
   tienLenPayouts: Record<number, number[]>;
+  isOwner?: boolean;
 }
 
 function safeParseJson<T>(raw: unknown, fallback: T): T {
@@ -39,8 +63,10 @@ function safeParseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
-async function handleGet(): Promise<Response> {
+async function handleGet(req: Request): Promise<Response> {
   const db = getDb();
+  await ensureCreatorColumn(db);
+  const callerHash = getCallerCreatorHash(req);
 
   const [sessionsRes, playersRes, roundsRes, paidRes] = await Promise.all([
     db.execute('SELECT * FROM sessions ORDER BY updated_at DESC'),
@@ -88,6 +114,8 @@ async function handleGet(): Promise<Response> {
 
   const sessions: SessionPayload[] = sessionsRes.rows.map((row) => {
     const id = String(row.id);
+    const storedCreatorId = row.creator_id ? String(row.creator_id) : null;
+    const isOwner = !storedCreatorId || (callerHash !== null && storedCreatorId === callerHash);
     return {
       id,
       name: String(row.name),
@@ -100,6 +128,7 @@ async function handleGet(): Promise<Response> {
       players: playersBySession.get(id) ?? [],
       rounds: roundsBySession.get(id) ?? [],
       paidTransferIds: paidBySession.get(id) ?? [],
+      isOwner,
     };
   });
 
@@ -107,6 +136,11 @@ async function handleGet(): Promise<Response> {
 }
 
 async function handlePost(req: Request): Promise<Response> {
+  const callerHash = getCallerCreatorHash(req);
+  if (!callerHash) {
+    return jsonResponse({ error: 'Missing creator identifier' }, 401);
+  }
+
   const payload = (await req.json()) as SessionPayload;
 
   if (!payload || typeof payload.id !== 'string' || typeof payload.name !== 'string') {
@@ -114,18 +148,34 @@ async function handlePost(req: Request): Promise<Response> {
   }
 
   const db = getDb();
+  await ensureCreatorColumn(db);
+
+  const existing = await db.execute({
+    sql: 'SELECT creator_id FROM sessions WHERE id = ?',
+    args: [payload.id],
+  });
+  if (existing.rows.length > 0) {
+    const storedCreatorId = existing.rows[0].creator_id
+      ? String(existing.rows[0].creator_id)
+      : null;
+    if (storedCreatorId && storedCreatorId !== callerHash) {
+      return jsonResponse({ error: 'Only the creator can update this session' }, 403);
+    }
+  }
+
   const now = Date.now();
   const statements: InStatement[] = [
     { sql: 'PRAGMA foreign_keys = ON', args: [] },
     {
-      sql: `INSERT INTO sessions (id, name, game_mode, base_bet, dealer_id, tien_len_payouts, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      sql: `INSERT INTO sessions (id, name, game_mode, base_bet, dealer_id, tien_len_payouts, creator_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name,
               game_mode = excluded.game_mode,
               base_bet = excluded.base_bet,
               dealer_id = excluded.dealer_id,
               tien_len_payouts = excluded.tien_len_payouts,
+              creator_id = COALESCE(sessions.creator_id, excluded.creator_id),
               updated_at = excluded.updated_at`,
       args: [
         payload.id,
@@ -134,6 +184,7 @@ async function handlePost(req: Request): Promise<Response> {
         Math.round(payload.baseBet || 10000),
         payload.dealerId ?? null,
         JSON.stringify(payload.tienLenPayouts ?? {}),
+        callerHash,
         Number(payload.createdAt || now),
         Number(payload.updatedAt || now),
       ],
@@ -178,10 +229,20 @@ async function handlePost(req: Request): Promise<Response> {
 
   await db.batch(statements, 'write');
 
-  return jsonResponse({ ok: true, id: payload.id, updatedAt: Number(payload.updatedAt || now) });
+  return jsonResponse({
+    ok: true,
+    id: payload.id,
+    updatedAt: Number(payload.updatedAt || now),
+    isOwner: true,
+  });
 }
 
 async function handleDelete(req: Request): Promise<Response> {
+  const callerHash = getCallerCreatorHash(req);
+  if (!callerHash) {
+    return jsonResponse({ error: 'Missing creator identifier' }, 401);
+  }
+
   const url = new URL(req.url);
   const id = url.searchParams.get('id');
 
@@ -190,6 +251,21 @@ async function handleDelete(req: Request): Promise<Response> {
   }
 
   const db = getDb();
+  await ensureCreatorColumn(db);
+
+  const existing = await db.execute({
+    sql: 'SELECT creator_id FROM sessions WHERE id = ?',
+    args: [id],
+  });
+  if (existing.rows.length > 0) {
+    const storedCreatorId = existing.rows[0].creator_id
+      ? String(existing.rows[0].creator_id)
+      : null;
+    if (storedCreatorId && storedCreatorId !== callerHash) {
+      return jsonResponse({ error: 'Only the creator can delete this session' }, 403);
+    }
+  }
+
   await db.batch(
     [
       { sql: 'PRAGMA foreign_keys = ON', args: [] },
@@ -203,7 +279,7 @@ async function handleDelete(req: Request): Promise<Response> {
 
 export default async (req: Request): Promise<Response> => {
   try {
-    if (req.method === 'GET') return await handleGet();
+    if (req.method === 'GET') return await handleGet(req);
     if (req.method === 'POST' || req.method === 'PUT') return await handlePost(req);
     if (req.method === 'DELETE') return await handleDelete(req);
     return jsonResponse({ error: 'Method not allowed' }, 405);

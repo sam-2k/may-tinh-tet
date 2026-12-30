@@ -10,6 +10,7 @@ interface SettlementViewProps {
   players: Player[];
   balances: Record<string, number>;
   paidTransferIds: string[];
+  readOnly?: boolean;
   onTogglePaid: (transferId: string) => void;
   t: Dictionary;
 }
@@ -19,6 +20,7 @@ export function SettlementView({
   players,
   balances,
   paidTransferIds,
+  readOnly = false,
   onTogglePaid,
   t,
 }: SettlementViewProps) {
@@ -100,11 +102,16 @@ export function SettlementView({
                 <li key={tr.id}>
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={() => onTogglePaid(tr.id)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-2xl border p-3 text-left transition active:scale-[0.99] ${
+                    className={`flex w-full items-center justify-between gap-2 rounded-2xl border p-3 text-left transition ${
+                      readOnly ? 'cursor-default' : 'active:scale-[0.99]'
+                    } ${
                       isPaid
                         ? 'border-emerald-200 bg-emerald-50/70 opacity-75'
-                        : 'border-stone-200 bg-white hover:border-amber-300'
+                        : readOnly
+                          ? 'border-stone-200 bg-white'
+                          : 'border-stone-200 bg-white hover:border-amber-300'
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-2">

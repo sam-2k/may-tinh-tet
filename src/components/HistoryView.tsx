@@ -6,6 +6,7 @@ import type { Player, RoundEntry } from '../types';
 interface HistoryViewProps {
   players: Player[];
   rounds: RoundEntry[];
+  readOnly?: boolean;
   t: Dictionary;
   onUndoLast: () => void;
   onDeleteRound: (id: string) => void;
@@ -15,6 +16,7 @@ interface HistoryViewProps {
 export function HistoryView({
   players,
   rounds,
+  readOnly = false,
   t,
   onUndoLast,
   onDeleteRound,
@@ -40,27 +42,29 @@ export function HistoryView({
         <span className="text-xs font-bold uppercase tracking-wide text-stone-500">
           {t.roundsCount(rounds.length)}
         </span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onUndoLast}
-            className="flex items-center gap-1 rounded-xl bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-200 active:scale-95"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            {t.undo}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm(t.history.clearAllConfirm)) {
-                onClearAll();
-              }
-            }}
-            className="rounded-xl bg-stone-100 px-2.5 py-1.5 text-xs font-semibold text-stone-500 transition hover:bg-red-50 hover:text-red-700"
-          >
-            {t.history.clearAll}
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onUndoLast}
+              className="flex items-center gap-1 rounded-xl bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-200 active:scale-95"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              {t.undo}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(t.history.clearAllConfirm)) {
+                  onClearAll();
+                }
+              }}
+              className="rounded-xl bg-stone-100 px-2.5 py-1.5 text-xs font-semibold text-stone-500 transition hover:bg-red-50 hover:text-red-700"
+            >
+              {t.history.clearAll}
+            </button>
+          </div>
+        )}
       </div>
 
       <ul className="space-y-2">
@@ -95,18 +99,20 @@ export function HistoryView({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(t.history.deleteConfirm)) {
-                      onDeleteRound(round.id);
-                    }
-                  }}
-                  className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600"
-                  aria-label={t.history.deleteBtn}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(t.history.deleteConfirm)) {
+                        onDeleteRound(round.id);
+                      }
+                    }}
+                    className="rounded-lg p-1.5 text-stone-400 transition hover:bg-red-50 hover:text-red-600"
+                    aria-label={t.history.deleteBtn}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-1.5">

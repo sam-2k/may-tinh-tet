@@ -42,6 +42,9 @@ export interface Dictionary {
   undoneToast: string;
   savedToast: string;
   zeroSumOk: string;
+  readOnlyBanner: string;
+  readOnlyBadge: string;
+  readOnlyPlayHint: string;
   roundsCount: (n: number) => string;
   // Scoreboard
   scoreboard: string;
@@ -173,6 +176,9 @@ export const dict: Record<Lang, Dictionary> = {
     undoneToast: 'Đã hoàn tác ván vừa lưu',
     savedToast: 'Đã lưu ván!',
     zeroSumOk: 'Cân bằng 0đ',
+    readOnlyBanner: 'Chế độ chỉ xem — chỉ người tạo mới có thể chỉnh sửa phiên này.',
+    readOnlyBadge: 'Chỉ xem',
+    readOnlyPlayHint: 'Bạn không thể ghi hoặc sửa ván trong phiên của người khác.',
     roundsCount: (n) => `${n} ván`,
     scoreboard: 'Bảng điểm',
     dealerBadge: 'Cái',
@@ -295,6 +301,9 @@ export const dict: Record<Lang, Dictionary> = {
     undoneToast: 'Last round undone',
     savedToast: 'Round saved!',
     zeroSumOk: 'Balanced 0đ',
+    readOnlyBanner: 'Read-only — only the creator can update this session.',
+    readOnlyBadge: 'Read-only',
+    readOnlyPlayHint: 'You cannot record or edit rounds in another user’s session.',
     roundsCount: (n) => `${n} round${n === 1 ? '' : 's'}`,
     scoreboard: 'Scoreboard',
     dealerBadge: 'Dealer',

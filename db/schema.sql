@@ -11,9 +11,13 @@ CREATE TABLE IF NOT EXISTS sessions (
   base_bet INTEGER NOT NULL DEFAULT 10000,
   dealer_id TEXT,
   tien_len_payouts TEXT NOT NULL, -- JSON: Record<number, number[]>
+  creator_id TEXT,                -- SHA-256 hash of creator's device/browser token
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+
+-- Migration for existing databases created before creator_id was added:
+-- ALTER TABLE sessions ADD COLUMN creator_id TEXT;
 
 -- 2. Players table (composite PK allows reusing player IDs across cloned sessions)
 CREATE TABLE IF NOT EXISTS players (

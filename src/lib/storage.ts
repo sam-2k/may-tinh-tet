@@ -3,6 +3,22 @@ import type { Lang, Player, Session } from '../types';
 import { generateId } from './format';
 
 const STORAGE_KEY = 'may-tinh-tet-state-v1';
+const CREATOR_ID_KEY = 'may-tinh-tet-creator-id-v1';
+
+export function getOrCreateCreatorId(): string {
+  try {
+    const existing = localStorage.getItem(CREATOR_ID_KEY);
+    if (existing && existing.trim()) return existing;
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${generateId()}-${generateId()}-${Date.now().toString(36)}`;
+    localStorage.setItem(CREATOR_ID_KEY, generated);
+    return generated;
+  } catch {
+    return `${generateId()}-${generateId()}`;
+  }
+}
 
 export interface AppState {
   lang: Lang;
@@ -34,6 +50,7 @@ export function createSession(name: string, players?: Player[]): Session {
     dealerId: p[0]?.id ?? null,
     paidTransferIds: [],
     tienLenPayouts: { ...DEFAULT_TIENLEN_MULTIPLIERS },
+    isOwner: true,
   };
 }
 

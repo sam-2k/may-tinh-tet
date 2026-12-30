@@ -53,4 +53,5 @@ export interface Session {
   dealerId: string | null;
   paidTransferIds: string[];
   tienLenPayouts: Record<number, number[]>; // player count -> multiplier list
+  isOwner?: boolean;
 }
