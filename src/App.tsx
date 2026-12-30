@@ -1,0 +1,398 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Calculator,
+  History,
+  Languages,
+  Spade,
+  Undo2,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { BetSelector } from './components/BetSelector';
+import { HistoryView } from './components/HistoryView';
+import { PlayersView } from './components/PlayersView';
+import { ScoreStrip } from './components/ScoreStrip';
+import { SettlementView } from './components/SettlementView';
+import { TienLenEntry } from './components/TienLenEntry';
+import { XiDachEntry } from './components/XiDachEntry';
+import { dict, PLAYER_COLORS } from './i18n';
+import { generateId } from './lib/format';
+import { computeBalances } from './lib/settlement';
+import {
+  type AppState,
+  createSession,
+  loadAppState,
+  saveAppState,
+} from './lib/storage';
+import type { GameMode, RoundEntry, Session, TabView } from './types';
+
+interface ToastState {
+  message: string;
+  showUndo?: boolean;
+}
+
+export function App() {
+  const [state, setState] = useState<AppState>(() => loadAppState());
+  const [tab, setTab] = useState<TabView>('play');
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  useEffect(() => {
+    saveAppState(state);
+  }, [state]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const t = dict[state.lang];
+
+  const activeSession: Session = useMemo(
+    () =>
+      state.sessions.find((s) => s.id === state.activeSessionId) ??
+      state.sessions[0],
+    [state.sessions, state.activeSessionId]
+  );
+
+  const balances = useMemo(
+    () => computeBalances(activeSession.players, activeSession.rounds),
+    [activeSession.players, activeSession.rounds]
+  );
+
+  const updateActiveSession = (updater: (s: Session) => Session) => {
+    setState((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((s) =>
+        s.id === activeSession.id ? { ...updater(s), updatedAt: Date.now() } : s
+      ),
+    }));
+  };
+
+  const handleToggleLang = () => {
+    setState((prev) => ({ ...prev, lang: prev.lang === 'vi' ? 'en' : 'vi' }));
+  };
+
+  const handleSetMode = (mode: GameMode) => {
+    updateActiveSession((s) => ({ ...s, gameMode: mode }));
+  };
+
+  const handleSetBaseBet = (baseBet: number) => {
+    updateActiveSession((s) => ({ ...s, baseBet }));
+  };
+
+  const handleSetDealer = (dealerId: string) => {
+    updateActiveSession((s) => ({ ...s, dealerId }));
+  };
+
+  const handleSaveRound = (round: RoundEntry) => {
+    updateActiveSession((s) => ({
+      ...s,
+      rounds: [...s.rounds, round],
+      paidTransferIds: [],
+    }));
+    setToast({ message: t.savedToast, showUndo: true });
+  };
+
+  const handleUndoLast = () => {
+    if (activeSession.rounds.length === 0) return;
+    updateActiveSession((s) => ({
+      ...s,
+      rounds: s.rounds.slice(0, -1),
+      paidTransferIds: [],
+    }));
+    setToast({ message: t.undoneToast, showUndo: false });
+  };
+
+  const handleDeleteRound = (id: string) => {
+    updateActiveSession((s) => ({
+      ...s,
+      rounds: s.rounds.filter((r) => r.id !== id),
+      paidTransferIds: [],
+    }));
+  };
+
+  const handleClearRounds = () => {
+    updateActiveSession((s) => ({
+      ...s,
+      rounds: [],
+      paidTransferIds: [],
+    }));
+  };
+
+  const handleTogglePaid = (transferId: string) => {
+    updateActiveSession((s) => {
+      const exists = s.paidTransferIds.includes(transferId);
+      return {
+        ...s,
+        paidTransferIds: exists
+          ? s.paidTransferIds.filter((id) => id !== transferId)
+          : [...s.paidTransferIds, transferId],
+      };
+    });
+  };
+
+  const handleAddPlayer = (name: string) => {
+    updateActiveSession((s) => {
+      if (s.players.length >= 8) return s;
+      const color = PLAYER_COLORS[s.players.length % PLAYER_COLORS.length];
+      return {
+        ...s,
+        players: [...s.players, { id: generateId(), name, color }],
+      };
+    });
+  };
+
+  const handleRenamePlayer = (id: string, name: string) => {
+    updateActiveSession((s) => ({
+      ...s,
+      players: s.players.map((p) => (p.id === id ? { ...p, name } : p)),
+    }));
+  };
+
+  const handleRemovePlayer = (id: string) => {
+    updateActiveSession((s) => {
+      if (s.players.length <= 2) return s;
+      const nextPlayers = s.players.filter((p) => p.id !== id);
+      return {
+        ...s,
+        players: nextPlayers,
+        dealerId: s.dealerId === id ? nextPlayers[0]?.id ?? null : s.dealerId,
+      };
+    });
+  };
+
+  const handleCreateSession = (name: string) => {
+    const clonedPlayers = activeSession.players.map((p) => ({ ...p }));
+    const next = createSession(name, clonedPlayers);
+    setState((prev) => ({
+      ...prev,
+      activeSessionId: next.id,
+      sessions: [next, ...prev.sessions],
+    }));
+    setTab('play');
+  };
+
+  const handleDeleteSession = (id: string) => {
+    setState((prev) => {
+      if (prev.sessions.length <= 1) return prev;
+      const remaining = prev.sessions.filter((s) => s.id !== id);
+      return {
+        ...prev,
+        sessions: remaining,
+        activeSessionId:
+          prev.activeSessionId === id ? remaining[0].id : prev.activeSessionId,
+      };
+    });
+  };
+
+  const navItems: Array<{ id: TabView; label: string; icon: typeof Calculator }> = [
+    { id: 'play', label: t.tabs.play, icon: Calculator },
+    { id: 'history', label: t.tabs.history, icon: History },
+    { id: 'settle', label: t.tabs.settle, icon: Wallet },
+    { id: 'players', label: t.tabs.players, icon: Users },
+  ];
+
+  return (
+    <div className="min-h-dvh bg-[#FAF6F0] text-stone-900">
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col">
+        {/* Festive Tết Header */}
+        <header className="sticky top-0 z-20 bg-gradient-to-r from-[#8F1219] via-[#B4181F] to-[#8F1219] px-4 pb-3 pt-3 text-amber-50 shadow-md">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40">
+                <Spade className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-base font-black leading-tight tracking-tight text-amber-50">
+                  {t.appName}
+                </h1>
+                <p className="truncate text-[11px] font-medium text-amber-200/90">
+                  {activeSession.name} · {t.roundsCount(activeSession.rounds.length)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              {activeSession.rounds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleUndoLast}
+                  title={t.undo}
+                  className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 text-amber-100 transition hover:bg-white/25 active:scale-95"
+                  aria-label={t.undo}
+                >
+                  <Undo2 className="h-4 w-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleToggleLang}
+                className="flex h-8 items-center gap-1 rounded-xl bg-amber-400/20 px-2.5 text-xs font-extrabold text-amber-100 ring-1 ring-amber-300/35 transition hover:bg-amber-400/30 active:scale-95"
+              >
+                <Languages className="h-3.5 w-3.5" />
+                {state.lang.toUpperCase()}
+              </button>
+            </div>
+          </div>
+
+          {/* Mode Toggle (always handy inside Play tab) */}
+          {tab === 'play' && (
+            <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/20 p-1">
+              <button
+                type="button"
+                onClick={() => handleSetMode('tienlen')}
+                className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                  activeSession.gameMode === 'tienlen'
+                    ? 'bg-amber-300 text-red-950 shadow-sm'
+                    : 'text-amber-100/80 hover:text-white'
+                }`}
+              >
+                🃏 {t.modes.tienlen}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetMode('xidach')}
+                className={`rounded-xl py-2 text-xs font-extrabold transition ${
+                  activeSession.gameMode === 'xidach'
+                    ? 'bg-amber-300 text-red-950 shadow-sm'
+                    : 'text-amber-100/80 hover:text-white'
+                }`}
+              >
+                🂡 {t.modes.xidach}
+              </button>
+            </div>
+          )}
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 space-y-3 px-3.5 pb-28 pt-3.5">
+          {/* Always-visible live scoreboard */}
+          <ScoreStrip
+            players={activeSession.players}
+            balances={balances}
+            gameMode={activeSession.gameMode}
+            dealerId={activeSession.dealerId}
+            dealerLabel={t.dealerBadge}
+          />
+
+          {tab === 'play' && (
+            <>
+              <BetSelector
+                label={t.baseBet}
+                customLabel={t.customBet}
+                value={activeSession.baseBet}
+                onChange={handleSetBaseBet}
+              />
+
+              {activeSession.gameMode === 'tienlen' ? (
+                <TienLenEntry
+                  players={activeSession.players}
+                  baseBet={activeSession.baseBet}
+                  t={t}
+                  onSaveRound={handleSaveRound}
+                />
+              ) : (
+                <XiDachEntry
+                  players={activeSession.players}
+                  baseBet={activeSession.baseBet}
+                  dealerId={activeSession.dealerId}
+                  onChangeDealer={handleSetDealer}
+                  t={t}
+                  onSaveRound={handleSaveRound}
+                />
+              )}
+            </>
+          )}
+
+          {tab === 'history' && (
+            <HistoryView
+              players={activeSession.players}
+              rounds={activeSession.rounds}
+              t={t}
+              onUndoLast={handleUndoLast}
+              onDeleteRound={handleDeleteRound}
+              onClearAll={handleClearRounds}
+            />
+          )}
+
+          {tab === 'settle' && (
+            <SettlementView
+              sessionName={activeSession.name}
+              players={activeSession.players}
+              balances={balances}
+              paidTransferIds={activeSession.paidTransferIds}
+              onTogglePaid={handleTogglePaid}
+              t={t}
+            />
+          )}
+
+          {tab === 'players' && (
+            <PlayersView
+              sessions={state.sessions}
+              activeSession={activeSession}
+              balances={balances}
+              t={t}
+              onAddPlayer={handleAddPlayer}
+              onRenamePlayer={handleRenamePlayer}
+              onRemovePlayer={handleRemovePlayer}
+              onSelectSession={(id) => {
+                setState((prev) => ({ ...prev, activeSessionId: id }));
+                setTab('play');
+              }}
+              onCreateSession={handleCreateSession}
+              onDeleteSession={handleDeleteSession}
+              onResetScores={handleClearRounds}
+            />
+          )}
+        </main>
+
+        {/* Toast Notification with Undo */}
+        {toast && (
+          <div className="fixed bottom-20 left-1/2 z-30 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-stone-900 px-4 py-3 text-sm font-bold text-white shadow-xl">
+              <span>{toast.message}</span>
+              {toast.showUndo && (
+                <button
+                  type="button"
+                  onClick={handleUndoLast}
+                  className="flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-stone-950 active:scale-95"
+                >
+                  <Undo2 className="h-3.5 w-3.5" />
+                  {t.undo}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Bottom Navigation */}
+        <nav className="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-stone-200/90 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md">
+          <div className="grid grid-cols-4 gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                    active
+                      ? 'bg-red-50 text-red-700'
+                      : 'text-stone-500 hover:text-stone-800'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 2} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+    </div>
+  );
+}
+
+export default App;
