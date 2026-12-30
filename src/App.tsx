@@ -16,6 +16,11 @@ import { SettlementView } from './components/SettlementView';
 import { TienLenEntry } from './components/TienLenEntry';
 import { XiDachEntry } from './components/XiDachEntry';
 import { dict, PLAYER_COLORS } from './i18n';
+import {
+  deleteSessionFromDb,
+  fetchSessionsFromDb,
+  saveSessionToDb,
+} from './lib/api';
 import { generateId } from './lib/format';
 import { computeBalances } from './lib/settlement';
 import {
@@ -35,6 +40,10 @@ export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [tab, setTab] = useState<TabView>('play');
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<
+    'idle' | 'saving' | 'loading' | 'success' | 'error'
+  >('idle');
+  const [cloudMessage, setCloudMessage] = useState<string | null>(null);
 
   useEffect(() => {
     saveAppState(state);
@@ -184,6 +193,57 @@ export function App() {
           prev.activeSessionId === id ? remaining[0].id : prev.activeSessionId,
       };
     });
+    // Best-effort remote delete if DB is configured
+    deleteSessionFromDb(id).catch(() => {});
+  };
+
+  const handleSaveToCloud = async () => {
+    setCloudStatus('saving');
+    setCloudMessage(null);
+    try {
+      await saveSessionToDb(activeSession);
+      setCloudStatus('success');
+      setCloudMessage(t.players.cloudSaved);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setCloudStatus('error');
+      setCloudMessage(t.players.cloudError(msg));
+    }
+  };
+
+  const handleLoadFromCloud = async () => {
+    setCloudStatus('loading');
+    setCloudMessage(null);
+    try {
+      const remoteSessions = await fetchSessionsFromDb();
+      if (remoteSessions.length === 0) {
+        setCloudStatus('success');
+        setCloudMessage(t.players.cloudEmpty);
+        return;
+      }
+      setState((prev) => {
+        const merged = new Map(prev.sessions.map((s) => [s.id, s]));
+        for (const rs of remoteSessions) {
+          merged.set(rs.id, rs);
+        }
+        const sessions = Array.from(merged.values()).sort(
+          (a, b) => b.updatedAt - a.updatedAt
+        );
+        return {
+          ...prev,
+          sessions,
+          activeSessionId: sessions.some((s) => s.id === prev.activeSessionId)
+            ? prev.activeSessionId
+            : sessions[0].id,
+        };
+      });
+      setCloudStatus('success');
+      setCloudMessage(t.players.cloudLoaded(remoteSessions.length));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unknown error';
+      setCloudStatus('error');
+      setCloudMessage(t.players.cloudError(msg));
+    }
   };
 
   const navItems: Array<{ id: TabView; label: string; icon: typeof Calculator }> = [
@@ -343,6 +403,10 @@ export function App() {
               onCreateSession={handleCreateSession}
               onDeleteSession={handleDeleteSession}
               onResetScores={handleClearRounds}
+              cloudStatus={cloudStatus}
+              cloudMessage={cloudMessage}
+              onSaveToCloud={handleSaveToCloud}
+              onLoadFromCloud={handleLoadFromCloud}
             />
           )}
         </main>

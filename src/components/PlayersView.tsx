@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderPlus, RotateCcw, Trash2, UserPlus } from 'lucide-react';
+import { Cloud, CloudDownload, CloudUpload, FolderPlus, RotateCcw, Trash2, UserPlus } from 'lucide-react';
 import type { Dictionary } from '../i18n';
 import { formatVND } from '../lib/format';
 import type { Player, Session } from '../types';
@@ -16,6 +16,10 @@ interface PlayersViewProps {
   onCreateSession: (name: string) => void;
   onDeleteSession: (id: string) => void;
   onResetScores: () => void;
+  cloudStatus: 'idle' | 'saving' | 'loading' | 'success' | 'error';
+  cloudMessage: string | null;
+  onSaveToCloud: () => void;
+  onLoadFromCloud: () => void;
 }
 
 export function PlayersView({
@@ -30,6 +34,10 @@ export function PlayersView({
   onCreateSession,
   onDeleteSession,
   onResetScores,
+  cloudStatus,
+  cloudMessage,
+  onSaveToCloud,
+  onLoadFromCloud,
 }: PlayersViewProps) {
   const [newName, setNewName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -229,6 +237,50 @@ export function PlayersView({
           <RotateCcw className="h-3.5 w-3.5" />
           {t.players.resetScores}
         </button>
+      </div>
+
+      {/* Turso Cloud DB Sync */}
+      <div className="rounded-2xl border border-stone-200/80 bg-white p-4 shadow-xs">
+        <div className="mb-3 flex items-center gap-2">
+          <Cloud className="h-4 w-4 text-sky-600" />
+          <h2 className="text-sm font-extrabold text-stone-900">
+            {t.players.cloudTitle}
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={cloudStatus === 'saving' || cloudStatus === 'loading'}
+            onClick={onSaveToCloud}
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-sky-700 disabled:opacity-50 active:scale-95"
+          >
+            <CloudUpload className="h-4 w-4" />
+            {cloudStatus === 'saving' ? t.players.cloudSaving : t.players.cloudSave}
+          </button>
+
+          <button
+            type="button"
+            disabled={cloudStatus === 'saving' || cloudStatus === 'loading'}
+            onClick={onLoadFromCloud}
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2.5 text-xs font-bold text-sky-800 transition hover:bg-sky-100 disabled:opacity-50 active:scale-95"
+          >
+            <CloudDownload className="h-4 w-4" />
+            {cloudStatus === 'loading' ? t.players.cloudLoading : t.players.cloudLoad}
+          </button>
+        </div>
+
+        {cloudMessage && (
+          <p
+            className={`mt-2.5 rounded-xl px-3 py-2 text-xs font-semibold ${
+              cloudStatus === 'error'
+                ? 'bg-red-50 text-red-700'
+                : 'bg-emerald-50 text-emerald-700'
+            }`}
+          >
+            {cloudMessage}
+          </p>
+        )}
       </div>
     </div>
   );

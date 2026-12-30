@@ -132,6 +132,15 @@ export interface Dictionary {
     defaultSessionName: string;
     resetScores: string;
     resetScoresConfirm: string;
+    cloudTitle: string;
+    cloudSave: string;
+    cloudLoad: string;
+    cloudSaving: string;
+    cloudLoading: string;
+    cloudSaved: string;
+    cloudLoaded: (n: number) => string;
+    cloudEmpty: string;
+    cloudError: (msg: string) => string;
   };
   common: {
     cancel: string;
@@ -247,6 +256,15 @@ export const dict: Record<Lang, Dictionary> = {
       defaultSessionName: 'Tết vui vẻ',
       resetScores: 'Đặt lại điểm phiên này',
       resetScoresConfirm: 'Xóa hết các ván để chơi lại từ 0đ?',
+      cloudTitle: 'Đồng bộ đám mây (Turso DB)',
+      cloudSave: 'Lưu phiên lên DB',
+      cloudLoad: 'Tải từ DB',
+      cloudSaving: 'Đang lưu...',
+      cloudLoading: 'Đang tải...',
+      cloudSaved: 'Đã lưu phiên lên Turso DB!',
+      cloudLoaded: (n) => `Đã tải ${n} phiên từ DB.`,
+      cloudEmpty: 'Chưa có phiên nào trên DB.',
+      cloudError: (msg) => `Lỗi DB: ${msg}`,
     },
     common: {
       cancel: 'Hủy',
@@ -360,6 +378,15 @@ export const dict: Record<Lang, Dictionary> = {
       defaultSessionName: 'Tết Game Night',
       resetScores: 'Reset session scores',
       resetScoresConfirm: 'Clear all rounds and start back at 0đ?',
+      cloudTitle: 'Cloud Sync (Turso DB)',
+      cloudSave: 'Save session to DB',
+      cloudLoad: 'Load from DB',
+      cloudSaving: 'Saving...',
+      cloudLoading: 'Loading...',
+      cloudSaved: 'Session saved to Turso DB!',
+      cloudLoaded: (n) => `Loaded ${n} session${n === 1 ? '' : 's'} from DB.`,
+      cloudEmpty: 'No sessions found in DB yet.',
+      cloudError: (msg) => `DB error: ${msg}`,
     },
     common: {
       cancel: 'Cancel',
