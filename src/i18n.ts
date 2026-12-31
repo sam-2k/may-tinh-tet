@@ -13,6 +13,9 @@ export const PLAYER_COLORS = [
 
 export const CHIP_PRESETS = [5000, 10000, 20000, 50000, 100000];
 
+export const TIENLEN_TABLE_PLAYER_COUNT = 4;
+export const TIENLEN_TABLE_MAX_ROUNDS = 15;
+
 export const DEFAULT_TIENLEN_MULTIPLIERS: Record<number, number[]> = {
   2: [1, -1],
   3: [1, 0, -1],
@@ -74,6 +77,38 @@ export interface Dictionary {
     needPlayers: string;
     summaryRank: (first: string, last: string) => string;
     summaryToiTrang: (winner: string) => string;
+    // Tables (4 players, 15 rounds)
+    tablesTitle: string;
+    newTable: string;
+    createTableTitle: string;
+    createTableHint: (n: number) => string;
+    tableNameLabel: string;
+    tableNamePlaceholder: (n: number) => string;
+    selectPlayersLabel: string;
+    selectedCount: (selected: number, required: number) => string;
+    createTableBtn: string;
+    needFourPlayers: string;
+    goToPlayersBtn: string;
+    roundProgress: (current: number, max: number) => string;
+    roundsLeft: (left: number) => string;
+    tableCompleted: string;
+    tableCompletedDesc: (max: number) => string;
+    tableStandings: string;
+    startNewTable: string;
+    deleteTableConfirm: (name: string) => string;
+    tableFullWarning: string;
+    tablePenaltyCount: (n: number) => string;
+    seatingOrderTitle: string;
+    seatingOrderHint: string;
+    upperHand: string;
+    lowerHand: string;
+    goesFirst: string;
+    goesFirstBadge: string;
+    lastWinner: string;
+    roundsNavLabel: string;
+    roundShort: (n: number) => string;
+    roundDetailTitle: (n: number, max: number) => string;
+    backToCurrentRound: (n: number) => string;
   };
   // Xi Dach
   xd: {
@@ -206,6 +241,37 @@ export const dict: Record<Lang, Dictionary> = {
       needPlayers: 'Cần ít nhất 2 người chơi để ghi Tiến Lên.',
       summaryRank: (first, last) => `${first} nhất · ${last} bét`,
       summaryToiTrang: (winner) => `${winner} tới trắng`,
+      tablesTitle: 'Bàn Tiến Lên',
+      newTable: 'Tạo bàn',
+      createTableTitle: 'Tạo bàn Tiến Lên mới',
+      createTableHint: (n) => `Mỗi bàn gồm đúng 4 người chơi và tối đa ${n} ván.`,
+      tableNameLabel: 'Tên bàn',
+      tableNamePlaceholder: (n) => `Bàn ${n}`,
+      selectPlayersLabel: 'Chọn đúng 4 người chơi',
+      selectedCount: (selected, required) => `${selected}/${required} người`,
+      createTableBtn: 'Bắt đầu bàn chơi',
+      needFourPlayers: 'Cần ít nhất 4 người chơi trong phiên để tạo bàn Tiến Lên.',
+      goToPlayersBtn: 'Thêm người chơi',
+      roundProgress: (current, max) => `Ván ${current}/${max}`,
+      roundsLeft: (left) => `Còn ${left} ván`,
+      tableCompleted: 'Hoàn thành bàn!',
+      tableCompletedDesc: (max) => `Đã chơi đủ ${max}/${max} ván. Tạo bàn mới để tiếp tục nhé.`,
+      tableStandings: 'Kết quả bàn này',
+      startNewTable: 'Tạo bàn mới',
+      deleteTableConfirm: (name) => `Xóa "${name}" khỏi danh sách bàn? (Điểm và lịch sử các ván đã lưu vẫn được giữ nguyên.)`,
+      tableFullWarning: 'Bàn đã đủ 15 ván',
+      tablePenaltyCount: (n) => `+ ${n} phạt`,
+      seatingOrderTitle: 'Vòng đánh (Tay trên / Tay dưới)',
+      seatingOrderHint: 'Thứ tự chọn quyết định ai đánh trước/sau (1 → 2 → 3 → 4 → 1).',
+      upperHand: 'Tay trên',
+      lowerHand: 'Tay dưới',
+      goesFirst: 'Đi trước',
+      goesFirstBadge: 'Đi trước',
+      lastWinner: 'Về nhất',
+      roundsNavLabel: 'Các ván',
+      roundShort: (n) => `V${n}`,
+      roundDetailTitle: (n, max) => `Kết quả ván ${n}/${max}`,
+      backToCurrentRound: (n) => `Về ván ${n} (đang ghi)`,
     },
     xd: {
       dealer: 'Nhà cái',
@@ -331,6 +397,37 @@ export const dict: Record<Lang, Dictionary> = {
       needPlayers: 'Add at least 2 players to score Tiến Lên.',
       summaryRank: (first, last) => `${first} 1st · ${last} last`,
       summaryToiTrang: (winner) => `${winner} instant win`,
+      tablesTitle: 'Tiến Lên Tables',
+      newTable: 'New table',
+      createTableTitle: 'Create a Tiến Lên table',
+      createTableHint: (n) => `Each table seats exactly 4 players for up to ${n} rounds.`,
+      tableNameLabel: 'Table name',
+      tableNamePlaceholder: (n) => `Table ${n}`,
+      selectPlayersLabel: 'Select exactly 4 players',
+      selectedCount: (selected, required) => `${selected}/${required} selected`,
+      createTableBtn: 'Start table',
+      needFourPlayers: 'Add at least 4 players to this session to create a Tiến Lên table.',
+      goToPlayersBtn: 'Manage players',
+      roundProgress: (current, max) => `Round ${current}/${max}`,
+      roundsLeft: (left) => `${left} left`,
+      tableCompleted: 'Table completed!',
+      tableCompletedDesc: (max) => `All ${max}/${max} rounds are done. Create a new table to keep playing.`,
+      tableStandings: 'Table standings',
+      startNewTable: 'Create new table',
+      deleteTableConfirm: (name) => `Remove "${name}" from the table list? (Saved round scores and history will be kept.)`,
+      tableFullWarning: 'Table reached 15 rounds',
+      tablePenaltyCount: (n) => `+ ${n} penalty`,
+      seatingOrderTitle: 'Turn order (Upstream / Downstream)',
+      seatingOrderHint: 'Selection order sets play direction (1 → 2 → 3 → 4 → 1).',
+      upperHand: 'Upstream',
+      lowerHand: 'Downstream',
+      goesFirst: 'Goes first',
+      goesFirstBadge: 'Leads',
+      lastWinner: 'Winner',
+      roundsNavLabel: 'Rounds',
+      roundShort: (n) => `R${n}`,
+      roundDetailTitle: (n, max) => `Round ${n}/${max} result`,
+      backToCurrentRound: (n) => `Back to round ${n}`,
     },
     xd: {
       dealer: 'Dealer',

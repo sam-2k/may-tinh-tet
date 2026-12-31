@@ -10,6 +10,14 @@ export interface Player {
   color: string;
 }
 
+export interface TienLenTable {
+  id: string;
+  name: string;
+  playerIds: string[]; // exactly 4 player IDs
+  maxRounds: number;
+  createdAt: number;
+}
+
 export interface RoundEntry {
   id: string;
   timestamp: number;
@@ -20,7 +28,10 @@ export interface RoundEntry {
     baseBet?: number;
     dealerId?: string;
     ranks?: string[]; // ordered player IDs 1st -> last
+    winnerId?: string; // 1st place or tới trắng winner (leads next round)
     penalties?: PenaltyItem[];
+    tableId?: string;
+    tableRoundNumber?: number;
   };
 }
 
@@ -53,5 +64,7 @@ export interface Session {
   dealerId: string | null;
   paidTransferIds: string[];
   tienLenPayouts: Record<number, number[]>; // player count -> multiplier list
+  tienLenTables?: TienLenTable[];
+  activeTienLenTableId?: string | null;
   isOwner?: boolean;
 }

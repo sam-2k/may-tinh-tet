@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS sessions (
   base_bet INTEGER NOT NULL DEFAULT 10000,
   dealer_id TEXT,
   tien_len_payouts TEXT NOT NULL, -- JSON: Record<number, number[]>
+  tien_len_tables TEXT,           -- JSON: TienLenTable[]
+  active_tien_len_table_id TEXT,  -- active Tiến Lên table id
   creator_id TEXT,                -- SHA-256 hash of creator's device/browser token
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL

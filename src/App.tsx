@@ -16,7 +16,7 @@ import { ScoreStrip } from './components/ScoreStrip';
 import { SettlementView } from './components/SettlementView';
 import { TienLenEntry } from './components/TienLenEntry';
 import { XiDachEntry } from './components/XiDachEntry';
-import { dict, PLAYER_COLORS } from './i18n';
+import { dict, PLAYER_COLORS, TIENLEN_TABLE_MAX_ROUNDS, TIENLEN_TABLE_PLAYER_COUNT } from './i18n';
 import {
   deleteSessionFromDb,
   fetchSessionsFromDb,
@@ -30,7 +30,7 @@ import {
   loadAppState,
   saveAppState,
 } from './lib/storage';
-import type { GameMode, RoundEntry, Session, TabView } from './types';
+import type { GameMode, RoundEntry, Session, TabView, TienLenTable } from './types';
 
 interface ToastState {
   message: string;
@@ -99,12 +99,63 @@ export function App() {
   };
 
   const handleSaveRound = (round: RoundEntry) => {
+    const tableId = round.meta?.tableId;
+    if (tableId) {
+      const table = (activeSession.tienLenTables ?? []).find((tbl) => tbl.id === tableId);
+      if (table) {
+        const count = activeSession.rounds.filter((r) => r.meta?.tableId === tableId).length;
+        if (count >= table.maxRounds) {
+          setToast({ message: t.tl.tableFullWarning, showUndo: false });
+          return;
+        }
+      }
+    }
     updateActiveSession((s) => ({
       ...s,
       rounds: [...s.rounds, round],
       paidTransferIds: [],
     }));
     setToast({ message: t.savedToast, showUndo: true });
+  };
+
+  const handleCreateTable = (name: string, playerIds: string[]) => {
+    if (playerIds.length !== TIENLEN_TABLE_PLAYER_COUNT) return;
+    const uniqueIds = Array.from(new Set(playerIds));
+    if (uniqueIds.length !== TIENLEN_TABLE_PLAYER_COUNT) return;
+    const newTable: TienLenTable = {
+      id: generateId(),
+      name,
+      playerIds: uniqueIds,
+      maxRounds: TIENLEN_TABLE_MAX_ROUNDS,
+      createdAt: Date.now(),
+    };
+    updateActiveSession((s) => ({
+      ...s,
+      tienLenTables: [...(s.tienLenTables ?? []), newTable],
+      activeTienLenTableId: newTable.id,
+    }));
+  };
+
+  const handleSelectTable = (tableId: string) => {
+    updateActiveSession((s) => ({
+      ...s,
+      activeTienLenTableId: tableId,
+    }));
+  };
+
+  const handleDeleteTable = (tableId: string) => {
+    updateActiveSession((s) => {
+      const nextTables = (s.tienLenTables ?? []).filter((tbl) => tbl.id !== tableId);
+      const nextActive =
+        s.activeTienLenTableId === tableId
+          ? nextTables[0]?.id ?? null
+          : s.activeTienLenTableId ?? null;
+      return {
+        ...s,
+        tienLenTables: nextTables,
+        activeTienLenTableId: nextActive,
+      };
+    });
   };
 
   const handleUndoLast = () => {
@@ -363,8 +414,15 @@ export function App() {
                 {activeSession.gameMode === 'tienlen' ? (
                   <TienLenEntry
                     players={activeSession.players}
+                    rounds={activeSession.rounds}
+                    tables={activeSession.tienLenTables ?? []}
+                    activeTableId={activeSession.activeTienLenTableId ?? null}
                     baseBet={activeSession.baseBet}
                     t={t}
+                    onCreateTable={handleCreateTable}
+                    onSelectTable={handleSelectTable}
+                    onDeleteTable={handleDeleteTable}
+                    onGoToPlayers={() => setTab('players')}
                     onSaveRound={handleSaveRound}
                   />
                 ) : (
@@ -392,6 +450,7 @@ export function App() {
             <HistoryView
               players={activeSession.players}
               rounds={activeSession.rounds}
+              tables={activeSession.tienLenTables ?? []}
               readOnly={!isOwner}
               t={t}
               onUndoLast={handleUndoLast}

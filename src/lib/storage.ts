@@ -50,6 +50,8 @@ export function createSession(name: string, players?: Player[]): Session {
     dealerId: p[0]?.id ?? null,
     paidTransferIds: [],
     tienLenPayouts: { ...DEFAULT_TIENLEN_MULTIPLIERS },
+    tienLenTables: [],
+    activeTienLenTableId: null,
     isOwner: true,
   };
 }

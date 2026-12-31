@@ -1,11 +1,12 @@
 import { Clock, Trash2, Undo2 } from 'lucide-react';
 import type { Dictionary } from '../i18n';
 import { formatTime, formatVND } from '../lib/format';
-import type { Player, RoundEntry } from '../types';
+import type { Player, RoundEntry, TienLenTable } from '../types';
 
 interface HistoryViewProps {
   players: Player[];
   rounds: RoundEntry[];
+  tables?: TienLenTable[];
   readOnly?: boolean;
   t: Dictionary;
   onUndoLast: () => void;
@@ -16,6 +17,7 @@ interface HistoryViewProps {
 export function HistoryView({
   players,
   rounds,
+  tables = [],
   readOnly = false,
   t,
   onUndoLast,
@@ -23,6 +25,7 @@ export function HistoryView({
   onClearAll,
 }: HistoryViewProps) {
   const playerMap = new Map(players.map((p) => [p.id, p]));
+  const tableMap = new Map(tables.map((tbl) => [tbl.id, tbl]));
   const reversed = [...rounds].reverse();
 
   if (rounds.length === 0) {
@@ -90,6 +93,16 @@ export function HistoryView({
                     >
                       {round.mode === 'tienlen' ? 'TL' : 'XĐ'}
                     </span>
+                    {round.meta?.tableId && (
+                      <span className="rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-amber-200/70">
+                        {tableMap.get(round.meta.tableId)?.name ?? 'Bàn'}
+                        {round.meta.tableRoundNumber
+                          ? ` · ${round.meta.tableRoundNumber}/${
+                              tableMap.get(round.meta.tableId)?.maxRounds ?? 15
+                            }`
+                          : ''}
+                      </span>
+                    )}
                     <span className="text-[11px] font-medium text-stone-400">
                       {formatTime(round.timestamp)}
                     </span>

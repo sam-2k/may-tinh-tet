@@ -7,9 +7,15 @@ let schemaEnsured = false;
 async function ensureCreatorColumn(db: Client): Promise<void> {
   if (schemaEnsured) return;
   const info = await db.execute('PRAGMA table_info(sessions)');
-  const hasCreatorId = info.rows.some((row) => String(row.name) === 'creator_id');
-  if (!hasCreatorId) {
+  const columnNames = new Set(info.rows.map((row) => String(row.name)));
+  if (!columnNames.has('creator_id')) {
     await db.execute('ALTER TABLE sessions ADD COLUMN creator_id TEXT');
+  }
+  if (!columnNames.has('tien_len_tables')) {
+    await db.execute('ALTER TABLE sessions ADD COLUMN tien_len_tables TEXT');
+  }
+  if (!columnNames.has('active_tien_len_table_id')) {
+    await db.execute('ALTER TABLE sessions ADD COLUMN active_tien_len_table_id TEXT');
   }
   schemaEnsured = true;
 }
@@ -39,6 +45,14 @@ interface RoundPayload {
   meta?: Record<string, unknown>;
 }
 
+interface TienLenTablePayload {
+  id: string;
+  name: string;
+  playerIds: string[];
+  maxRounds: number;
+  createdAt: number;
+}
+
 interface SessionPayload {
   id: string;
   name: string;
@@ -51,6 +65,8 @@ interface SessionPayload {
   dealerId: string | null;
   paidTransferIds: string[];
   tienLenPayouts: Record<number, number[]>;
+  tienLenTables?: TienLenTablePayload[];
+  activeTienLenTableId?: string | null;
   isOwner?: boolean;
 }
 
@@ -125,6 +141,10 @@ async function handleGet(req: Request): Promise<Response> {
       baseBet: Number(row.base_bet),
       dealerId: row.dealer_id ? String(row.dealer_id) : null,
       tienLenPayouts: safeParseJson<Record<number, number[]>>(row.tien_len_payouts, {}),
+      tienLenTables: safeParseJson<TienLenTablePayload[]>(row.tien_len_tables, []),
+      activeTienLenTableId: row.active_tien_len_table_id
+        ? String(row.active_tien_len_table_id)
+        : null,
       players: playersBySession.get(id) ?? [],
       rounds: roundsBySession.get(id) ?? [],
       paidTransferIds: paidBySession.get(id) ?? [],
@@ -167,14 +187,16 @@ async function handlePost(req: Request): Promise<Response> {
   const statements: InStatement[] = [
     { sql: 'PRAGMA foreign_keys = ON', args: [] },
     {
-      sql: `INSERT INTO sessions (id, name, game_mode, base_bet, dealer_id, tien_len_payouts, creator_id, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      sql: `INSERT INTO sessions (id, name, game_mode, base_bet, dealer_id, tien_len_payouts, tien_len_tables, active_tien_len_table_id, creator_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name,
               game_mode = excluded.game_mode,
               base_bet = excluded.base_bet,
               dealer_id = excluded.dealer_id,
               tien_len_payouts = excluded.tien_len_payouts,
+              tien_len_tables = excluded.tien_len_tables,
+              active_tien_len_table_id = excluded.active_tien_len_table_id,
               creator_id = COALESCE(sessions.creator_id, excluded.creator_id),
               updated_at = excluded.updated_at`,
       args: [
@@ -184,6 +206,8 @@ async function handlePost(req: Request): Promise<Response> {
         Math.round(payload.baseBet || 10000),
         payload.dealerId ?? null,
         JSON.stringify(payload.tienLenPayouts ?? {}),
+        JSON.stringify(payload.tienLenTables ?? []),
+        payload.activeTienLenTableId ?? null,
         callerHash,
         Number(payload.createdAt || now),
         Number(payload.updatedAt || now),
