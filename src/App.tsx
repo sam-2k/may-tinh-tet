@@ -41,6 +41,11 @@ export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [tab, setTab] = useState<TabView>('play');
   const [toast, setToast] = useState<ToastState | null>(null);
+
+  const handleTabChange = (nextTab: TabView) => {
+    if (nextTab === tab) return;
+    setTab(nextTab);
+  };
   const [cloudStatus, setCloudStatus] = useState<
     'idle' | 'saving' | 'loading' | 'success' | 'error'
   >('idle');
@@ -234,7 +239,7 @@ export function App() {
       activeSessionId: next.id,
       sessions: [next, ...prev.sessions],
     }));
-    setTab('play');
+    handleTabChange('play');
   };
 
   const handleDeleteSession = (id: string) => {
@@ -310,9 +315,10 @@ export function App() {
     { id: 'settle', label: t.tabs.settle, icon: Wallet },
     { id: 'players', label: t.tabs.players, icon: Users },
   ];
+  const activeTabIndex = Math.max(0, navItems.findIndex((item) => item.id === tab));
 
   return (
-    <div className="min-h-dvh bg-[#FAF6F0] text-stone-900">
+    <div className="min-h-dvh overflow-x-clip bg-[#FAF6F0] text-stone-900">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col">
         {/* Festive Tết Header */}
         <header className="sticky top-0 z-20 bg-gradient-to-r from-[#8F1219] via-[#B4181F] to-[#8F1219] px-4 pb-3 pt-3 text-amber-50 shadow-md">
@@ -354,8 +360,8 @@ export function App() {
             </div>
           </div>
 
-          {/* Mode Toggle (always handy inside Play tab) */}
-          {tab === 'play' && isOwner && (
+          {/* Mode Toggle */}
+          {isOwner && (
             <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-2xl bg-black/20 p-1">
               <button
                 type="button"
@@ -401,99 +407,127 @@ export function App() {
             dealerLabel={t.dealerBadge}
           />
 
-          {tab === 'play' && (
-            isOwner ? (
-              <>
-                <BetSelector
-                  label={t.baseBet}
-                  customLabel={t.customBet}
-                  value={activeSession.baseBet}
-                  onChange={handleSetBaseBet}
-                />
+          {/* Pre-rendered tab carousel: slide smoothly between tabs */}
+          <div className="-mx-3.5 overflow-x-clip">
+            <div
+              className="flex items-start transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform motion-reduce:transition-none"
+              style={{ transform: `translate3d(-${activeTabIndex * 100}%, 0, 0)` }}
+            >
+              {/* Play Tab */}
+              <div
+                aria-hidden={tab !== 'play'}
+                inert={tab !== 'play'}
+                className="w-full shrink-0 space-y-3 px-3.5"
+              >
+                {isOwner ? (
+                  <>
+                    <BetSelector
+                      label={t.baseBet}
+                      customLabel={t.customBet}
+                      value={activeSession.baseBet}
+                      onChange={handleSetBaseBet}
+                    />
 
-                {activeSession.gameMode === 'tienlen' ? (
-                  <TienLenEntry
-                    players={activeSession.players}
-                    rounds={activeSession.rounds}
-                    tables={activeSession.tienLenTables ?? []}
-                    activeTableId={activeSession.activeTienLenTableId ?? null}
-                    baseBet={activeSession.baseBet}
-                    t={t}
-                    onCreateTable={handleCreateTable}
-                    onSelectTable={handleSelectTable}
-                    onDeleteTable={handleDeleteTable}
-                    onGoToPlayers={() => setTab('players')}
-                    onSaveRound={handleSaveRound}
-                  />
+                    {activeSession.gameMode === 'tienlen' ? (
+                      <TienLenEntry
+                        players={activeSession.players}
+                        rounds={activeSession.rounds}
+                        tables={activeSession.tienLenTables ?? []}
+                        activeTableId={activeSession.activeTienLenTableId ?? null}
+                        baseBet={activeSession.baseBet}
+                        t={t}
+                        onCreateTable={handleCreateTable}
+                        onSelectTable={handleSelectTable}
+                        onDeleteTable={handleDeleteTable}
+                        onGoToPlayers={() => handleTabChange('players')}
+                        onSaveRound={handleSaveRound}
+                      />
+                    ) : (
+                      <XiDachEntry
+                        players={activeSession.players}
+                        baseBet={activeSession.baseBet}
+                        dealerId={activeSession.dealerId}
+                        onChangeDealer={handleSetDealer}
+                        t={t}
+                        onSaveRound={handleSaveRound}
+                      />
+                    )}
+                  </>
                 ) : (
-                  <XiDachEntry
-                    players={activeSession.players}
-                    baseBet={activeSession.baseBet}
-                    dealerId={activeSession.dealerId}
-                    onChangeDealer={handleSetDealer}
-                    t={t}
-                    onSaveRound={handleSaveRound}
-                  />
+                  <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center">
+                    <Lock className="mx-auto mb-2 h-7 w-7 text-stone-300" />
+                    <p className="text-sm font-semibold text-stone-500">
+                      {t.readOnlyPlayHint}
+                    </p>
+                  </div>
                 )}
-              </>
-            ) : (
-              <div className="rounded-2xl border border-dashed border-stone-300 bg-white p-6 text-center">
-                <Lock className="mx-auto mb-2 h-7 w-7 text-stone-300" />
-                <p className="text-sm font-semibold text-stone-500">
-                  {t.readOnlyPlayHint}
-                </p>
               </div>
-            )
-          )}
 
-          {tab === 'history' && (
-            <HistoryView
-              players={activeSession.players}
-              rounds={activeSession.rounds}
-              tables={activeSession.tienLenTables ?? []}
-              readOnly={!isOwner}
-              t={t}
-              onUndoLast={handleUndoLast}
-              onDeleteRound={handleDeleteRound}
-              onClearAll={handleClearRounds}
-            />
-          )}
+              {/* History Tab */}
+              <div
+                aria-hidden={tab !== 'history'}
+                inert={tab !== 'history'}
+                className="w-full shrink-0 space-y-3 px-3.5"
+              >
+                <HistoryView
+                  players={activeSession.players}
+                  rounds={activeSession.rounds}
+                  tables={activeSession.tienLenTables ?? []}
+                  readOnly={!isOwner}
+                  t={t}
+                  onUndoLast={handleUndoLast}
+                  onDeleteRound={handleDeleteRound}
+                  onClearAll={handleClearRounds}
+                />
+              </div>
 
-          {tab === 'settle' && (
-            <SettlementView
-              sessionName={activeSession.name}
-              players={activeSession.players}
-              balances={balances}
-              paidTransferIds={activeSession.paidTransferIds}
-              readOnly={!isOwner}
-              onTogglePaid={handleTogglePaid}
-              t={t}
-            />
-          )}
+              {/* Settle Tab */}
+              <div
+                aria-hidden={tab !== 'settle'}
+                inert={tab !== 'settle'}
+                className="w-full shrink-0 space-y-3 px-3.5"
+              >
+                <SettlementView
+                  sessionName={activeSession.name}
+                  players={activeSession.players}
+                  balances={balances}
+                  paidTransferIds={activeSession.paidTransferIds}
+                  readOnly={!isOwner}
+                  onTogglePaid={handleTogglePaid}
+                  t={t}
+                />
+              </div>
 
-          {tab === 'players' && (
-            <PlayersView
-              sessions={state.sessions}
-              activeSession={activeSession}
-              balances={balances}
-              readOnly={!isOwner}
-              t={t}
-              onAddPlayer={handleAddPlayer}
-              onRenamePlayer={handleRenamePlayer}
-              onRemovePlayer={handleRemovePlayer}
-              onSelectSession={(id) => {
-                setState((prev) => ({ ...prev, activeSessionId: id }));
-                setTab('play');
-              }}
-              onCreateSession={handleCreateSession}
-              onDeleteSession={handleDeleteSession}
-              onResetScores={handleClearRounds}
-              cloudStatus={cloudStatus}
-              cloudMessage={cloudMessage}
-              onSaveToCloud={handleSaveToCloud}
-              onLoadFromCloud={handleLoadFromCloud}
-            />
-          )}
+              {/* Players Tab */}
+              <div
+                aria-hidden={tab !== 'players'}
+                inert={tab !== 'players'}
+                className="w-full shrink-0 space-y-3 px-3.5"
+              >
+                <PlayersView
+                  sessions={state.sessions}
+                  activeSession={activeSession}
+                  balances={balances}
+                  readOnly={!isOwner}
+                  t={t}
+                  onAddPlayer={handleAddPlayer}
+                  onRenamePlayer={handleRenamePlayer}
+                  onRemovePlayer={handleRemovePlayer}
+                  onSelectSession={(id) => {
+                    setState((prev) => ({ ...prev, activeSessionId: id }));
+                    handleTabChange('play');
+                  }}
+                  onCreateSession={handleCreateSession}
+                  onDeleteSession={handleDeleteSession}
+                  onResetScores={handleClearRounds}
+                  cloudStatus={cloudStatus}
+                  cloudMessage={cloudMessage}
+                  onSaveToCloud={handleSaveToCloud}
+                  onLoadFromCloud={handleLoadFromCloud}
+                />
+              </div>
+            </div>
+          </div>
         </main>
 
         {/* Toast Notification with Undo */}
@@ -517,7 +551,15 @@ export function App() {
 
         {/* Bottom Navigation */}
         <nav className="fixed bottom-0 left-1/2 z-20 w-full max-w-md -translate-x-1/2 border-t border-stone-200/90 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md">
-          <div className="grid grid-cols-4 gap-1">
+          <div className="relative grid grid-cols-4">
+            {/* Sliding active tab pill */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/4 px-0.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+              style={{ transform: `translate3d(${activeTabIndex * 100}%, 0, 0)` }}
+            >
+              <div className="h-full w-full rounded-xl bg-red-50" />
+            </div>
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -525,10 +567,10 @@ export function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-bold transition active:scale-95 ${
+                  onClick={() => handleTabChange(item.id)}
+                  className={`relative z-10 flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-bold transition-colors duration-200 active:scale-95 ${
                     active
-                      ? 'bg-red-50 text-red-700'
+                      ? 'text-red-700'
                       : 'text-stone-500 hover:text-stone-800'
                   }`}
                 >
