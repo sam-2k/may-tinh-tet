@@ -20,3 +20,7 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+#nl-badge-frame {
+  display: none !important;
+}
